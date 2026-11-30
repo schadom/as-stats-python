@@ -50,6 +50,7 @@ class Config:
     flush_interval: int
     scheduler_enabled: bool
     trusted_proxies: tuple[str, ...]
+    auth_disabled: bool
 
 
 @lru_cache(maxsize=1)
@@ -77,4 +78,5 @@ def get_config() -> Config:
         trusted_proxies=tuple(
             p.strip() for p in (_env("TRUSTED_PROXIES", "") or "").split(",") if p.strip()
         ),
+        auth_disabled=_env_bool("AUTH_DISABLED", False),
     )

@@ -335,6 +335,7 @@ what is needed before the database is reachable:
 | `ASSTATS_COOKIE_SECURE` | `false` | Set `true` when served over HTTPS |
 | `ASSTATS_SESSION_HOURS` | `168` | Login session lifetime |
 | `ASSTATS_TRUSTED_PROXIES` | | Comma separated reverse proxy IPs whose `X-Forwarded-For` is trusted, or `*` |
+| `ASSTATS_AUTH_DISABLED` | `false` | `true` turns off login: every visitor is an administrator. See [Users](#users) |
 | `ASSTATS_FLUSH_INTERVAL` | `60` | Seconds between collector writes |
 | `ASSTATS_LOG_LEVEL` | `INFO` | |
 | `ASSTATS_HEALTHCHECK` | detected | Which service the container health check tests: `web`, `collector` or `run` (both). Normally detected from the container's command |
@@ -350,6 +351,10 @@ administrator must be changed at the next login. If you lock yourself out:
 ```sh
 docker compose exec as-stats-web asstats user reset-password admin
 ```
+
+To run without accounts, set `ASSTATS_AUTH_DISABLED=true`. There is no login page and every visitor is an
+administrator, so only do this on a trusted network or behind a reverse proxy that authenticates users itself. The
+user accounts are kept and are used again once the variable is removed.
 
 ## Architecture
 

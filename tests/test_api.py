@@ -184,3 +184,37 @@ def test_link_capacity(client, engine):
     assert client.get("/api/meta").json()["links"][0]["capacity_mbit"] == 10_000
     assert client.put(f"/api/links/{link['id']}", json={**body, "capacity_mbit": None}, headers=H).json()["capacity_mbit"] is None
     assert client.put(f"/api/links/{link['id']}", json={**body, "capacity_mbit": 0}, headers=H).status_code == 422
+
+
+@pytest.fixture()
+def open_client(engine, monkeypatch):
+    from asstats.config import get_config
+
+    monkeypatch.setenv("ASSTATS_AUTH_DISABLED", "true")
+    get_config.cache_clear()
+    try:
+        with TestClient(create_app()) as c:
+            yield c
+    finally:
+        monkeypatch.delenv("ASSTATS_AUTH_DISABLED")
+        get_config.cache_clear()
+
+
+def test_auth_disabled_gives_everyone_admin(open_client):
+    c = open_client
+    me = c.get("/api/auth/me").json()
+    assert me["username"] == "anonymous" and me["role"] == "admin"
+    assert c.get("/api/meta").json()["auth_disabled"] is True
+    for path in ("/api/top", "/api/links", "/api/status", "/api/settings", "/api/users"):
+        assert c.get(path).status_code == 200, path
+    assert c.post("/api/exporters", json={"ip": "192.0.2.1", "name": "x"}, headers=H).status_code == 201
+    # the CSRF header is still required
+    assert c.post("/api/exporters", json={"ip": "192.0.2.2", "name": "y"}).status_code == 403
+    # session endpoints answer cleanly instead of failing
+    assert c.post("/api/auth/logout", headers=H).status_code == 400
+    r = c.post("/api/auth/password", json={"current_password": "a", "new_password": "b" * 8}, headers=H)
+    assert r.status_code == 400
+
+
+def test_auth_enabled_by_default(client):
+    assert client.get("/api/meta").status_code == 401

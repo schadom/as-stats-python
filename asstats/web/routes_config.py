@@ -13,6 +13,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from .. import __version__, appsettings
+from ..config import get_config
 from ..models import (
     LINK_TRAFFIC,
     TRAFFIC,
@@ -63,6 +64,7 @@ def meta(user: User = Depends(current_user), db: Session = Depends(get_db)):
             for l in links
         ],
         "has_ix": db.execute(select(func.count()).select_from(PdbIx)).scalar_one() > 0,
+        "auth_disabled": get_config().auth_disabled,
     }
 
 

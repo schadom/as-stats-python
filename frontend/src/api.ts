@@ -90,6 +90,8 @@ export interface Meta {
   prefix_enabled?: boolean;
   links: LinkMeta[];
   has_ix: boolean;
+  /** ASSTATS_AUTH_DISABLED: no login, everyone is admin. Missing on older servers. */
+  auth_disabled?: boolean;
 }
 
 export interface AsMeta {

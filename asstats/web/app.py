@@ -70,6 +70,11 @@ async def lifespan(app: FastAPI):
     init_db()
     bootstrap_admin()
     cfg = get_config()
+    if cfg.auth_disabled:
+        log.warning(
+            "ASSTATS_AUTH_DISABLED is set: no login, every visitor has full admin access. "
+            "Only use this behind an authenticating reverse proxy or on a trusted network."
+        )
     app.state.scheduler = None
     if cfg.scheduler_enabled:
         from ..services.scheduler import Scheduler

@@ -51,7 +51,23 @@ def _load_session(request: Request, db: Session) -> tuple[UserSession, User] | N
     return sess, user
 
 
+def anonymous_user() -> User:
+    """The user every request runs as when ASSTATS_AUTH_DISABLED is set. Never stored."""
+    return User(
+        id=0,
+        username="anonymous",
+        password_hash="",
+        role=ROLE_ADMIN,
+        is_active=True,
+        must_change_password=False,
+        created_at=0,
+        last_login=None,
+    )
+
+
 def current_session(request: Request, db: Session = Depends(get_db)) -> UserSession:
+    if get_config().auth_disabled:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "authentication is disabled")
     found = _load_session(request, db)
     if found is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not logged in")
@@ -59,6 +75,10 @@ def current_session(request: Request, db: Session = Depends(get_db)) -> UserSess
 
 
 def current_user(request: Request, db: Session = Depends(get_db)) -> User:
+    if get_config().auth_disabled:
+        user = anonymous_user()
+        request.state.user = user
+        return user
     found = _load_session(request, db)
     if found is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not logged in")

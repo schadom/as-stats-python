@@ -237,7 +237,7 @@ export function Layout() {
           <div className="mt-5 mb-1 px-2.5 text-[12.5px] font-medium text-muted">Configuration</div>
           <NavItem to="/settings/links" icon="linkcfg" onNavigate={close}>Links & interfaces</NavItem>
           <NavItem to="/settings/exporters" icon="exporters" onNavigate={close}>Exporters</NavItem>
-          <NavItem to="/settings/users" icon="users" onNavigate={close}>Users</NavItem>
+          {!meta.auth_disabled && <NavItem to="/settings/users" icon="users" onNavigate={close}>Users</NavItem>}
           <NavItem to="/settings/general" icon="general" onNavigate={close}>General</NavItem>
         </>
       )}
@@ -259,11 +259,19 @@ export function Layout() {
         {nav}
         <div className="mt-auto border-t border-rule pt-3">
           <div className="px-2.5 pb-2">
-            <div className="truncate font-medium">{user.username}</div>
-            <div className="text-[12.5px] text-muted">{user.role === "admin" ? "Administrator" : "Read-only"}</div>
+            {meta.auth_disabled ? (
+              <div className="text-[12.5px] text-muted">Authentication disabled</div>
+            ) : (
+              <>
+                <div className="truncate font-medium">{user.username}</div>
+                <div className="text-[12.5px] text-muted">{user.role === "admin" ? "Administrator" : "Read-only"}</div>
+              </>
+            )}
           </div>
           <div className="flex flex-col gap-0.5">
-            <NavLink to="/account" className="rounded-md px-2.5 py-1.5 text-ink-2 hover:bg-surface/60 hover:text-ink">Account</NavLink>
+            {!meta.auth_disabled && (
+              <NavLink to="/account" className="rounded-md px-2.5 py-1.5 text-ink-2 hover:bg-surface/60 hover:text-ink">Account</NavLink>
+            )}
             <button
               type="button"
               onClick={() => setTheme(theme === "system" ? "dark" : theme === "dark" ? "light" : "system")}
@@ -271,9 +279,11 @@ export function Layout() {
             >
               Theme: {theme === "system" ? "match system" : theme}
             </button>
-            <button type="button" onClick={logout} className="rounded-md px-2.5 py-1.5 text-left text-ink-2 hover:bg-surface/60 hover:text-ink">
-              Log out
-            </button>
+            {!meta.auth_disabled && (
+              <button type="button" onClick={logout} className="rounded-md px-2.5 py-1.5 text-left text-ink-2 hover:bg-surface/60 hover:text-ink">
+                Log out
+              </button>
+            )}
           </div>
           <div className="mt-2 px-2.5 text-[12px] text-faint">v{meta.version}</div>
         </div>
