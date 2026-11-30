@@ -48,10 +48,16 @@ function UserModal({ user, onClose }: { user: User | null; onClose: () => void }
             <option value="admin">Administrator</option>
           </Select>
         </Field>
-        <Field label={user ? "New password" : "Password"} hint={user ? "Leave empty to keep the current password." : "At least 8 characters."}>
-          <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-        </Field>
-        {(!user || password) && <Toggle checked={mustChange} onChange={setMustChange} label="Ask for a new password at next login" />}
+        {user?.sso ? (
+          <p className="text-muted">This account logs in through single sign-on and has no password here.</p>
+        ) : (
+          <>
+            <Field label={user ? "New password" : "Password"} hint={user ? "Leave empty to keep the current password." : "At least 8 characters."}>
+              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+            </Field>
+            {(!user || password) && <Toggle checked={mustChange} onChange={setMustChange} label="Ask for a new password at next login" />}
+          </>
+        )}
         {user && <Toggle checked={active} onChange={setActive} label="Account can log in" />}
       </div>
       {save.error && <div className="mt-4"><ErrorNote error={save.error} /></div>}
@@ -95,6 +101,7 @@ export default function SettingsUsers() {
                     <span className="font-medium">{u.username}</span>
                     {u.id === me.id && <span className="ml-2 text-muted">(you)</span>}
                     <span className="ml-2 inline-flex gap-1.5">
+                      {u.sso && <Badge tone="accent" title="Logs in through single sign-on">SSO</Badge>}
                       {!u.is_active && <Badge tone="danger">Disabled</Badge>}
                       {u.must_change_password && <Badge tone="warn">Must set password</Badge>}
                     </span>

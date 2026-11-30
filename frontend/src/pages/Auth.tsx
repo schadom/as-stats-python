@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { post, type User } from "../api";
+import { useEffect, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { get, post, type AuthConfig, type User } from "../api";
+import { useSession } from "../state";
 import { Button, ErrorNote, Field, Input, PageHeader, Panel } from "../components/ui";
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -21,7 +22,15 @@ export function Login({ onLogin }: { onLogin: (u: User) => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<unknown>(null);
+  useEffect(() => {
+    // a failed single sign-on comes back as /?sso_error=...
+    const sso = new URLSearchParams(window.location.search).get("sso_error");
+    if (!sso) return;
+    setError(new Error(`Single sign-on failed: ${sso}`));
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
   const [busy, setBusy] = useState(false);
+  const config = useQuery({ queryKey: ["auth-config"], queryFn: () => get<AuthConfig>("/auth/config"), retry: false, staleTime: Infinity });
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -47,6 +56,14 @@ export function Login({ onLogin }: { onLogin: (u: User) => void }) {
           </Field>
           {error ? <ErrorNote error={error} /> : null}
           <Button type="submit" variant="primary" disabled={busy}>{busy ? "Logging in" : "Log in"}</Button>
+          {config.data?.oidc && (
+            <>
+              <div className="flex items-center gap-3 text-[12.5px] text-muted">
+                <span className="h-px flex-1 bg-rule" />or<span className="h-px flex-1 bg-rule" />
+              </div>
+              <Button onClick={() => (window.location.href = "/api/auth/oidc/login")}>{config.data.oidc_label}</Button>
+            </>
+          )}
         </div>
       </form>
     </Shell>
@@ -109,7 +126,18 @@ export function ForcePasswordChange({ user, onDone }: { user: User; onDone: (u: 
 
 export function Account() {
   const qc = useQueryClient();
+  const { user } = useSession();
   const [done, setDone] = useState(false);
+  if (user.sso) {
+    return (
+      <>
+        <PageHeader title="Account" />
+        <Panel title="Password" className="max-w-md">
+          <p className="text-muted">You log in through single sign-on. Your password is managed by your identity provider.</p>
+        </Panel>
+      </>
+    );
+  }
   return (
     <>
       <PageHeader title="Account" />

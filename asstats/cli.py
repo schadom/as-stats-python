@@ -39,6 +39,9 @@ def _users(args) -> int:
             if user is None:
                 print("no such user", file=sys.stderr)
                 return 1
+            if user.oidc_subject is not None:
+                print("this account logs in through single sign-on and has no password", file=sys.stderr)
+                return 1
             user.password_hash = hash_password(password)
             user.is_active = True
             user.must_change_password = False

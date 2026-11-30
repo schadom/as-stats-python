@@ -107,6 +107,7 @@ ADDED_COLUMNS = [
     ("exporters", "as_source", "VARCHAR(8) NOT NULL DEFAULT 'auto'"),
     ("links", "capacity_mbit", "INTEGER NULL"),
     ("links", "link_type", "VARCHAR(8) NOT NULL DEFAULT 'other'"),
+    ("users", "oidc_subject", "VARCHAR(255) NULL"),
 ]
 
 

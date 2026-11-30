@@ -43,6 +43,8 @@ class User(Base):
     must_change_password: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_login: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # OIDC 'sub' claim; set for accounts created by single sign-on, which have no local password
+    oidc_subject: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
 
 
 class UserSession(Base):

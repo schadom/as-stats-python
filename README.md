@@ -335,6 +335,7 @@ what is needed before the database is reachable:
 | `ASSTATS_COOKIE_SECURE` | `false` | Set `true` when served over HTTPS |
 | `ASSTATS_SESSION_HOURS` | `168` | Login session lifetime |
 | `ASSTATS_TRUSTED_PROXIES` | | Comma separated reverse proxy IPs whose `X-Forwarded-For` is trusted, or `*` |
+| `ASSTATS_OIDC_*` | | Single sign-on, see [Single sign-on (OIDC)](#single-sign-on-oidc) |
 | `ASSTATS_FLUSH_INTERVAL` | `60` | Seconds between collector writes |
 | `ASSTATS_LOG_LEVEL` | `INFO` | |
 | `ASSTATS_HEALTHCHECK` | detected | Which service the container health check tests: `web`, `collector` or `run` (both). Normally detected from the container's command |
@@ -350,6 +351,32 @@ administrator must be changed at the next login. If you lock yourself out:
 ```sh
 docker compose exec as-stats-web asstats user reset-password admin
 ```
+
+### Single sign-on (OIDC)
+
+AS-Stats can also log users in through an OpenID Connect provider (authentik, Keycloak, Entra ID, Google, ...).
+Local accounts keep working and the login page gets a single sign-on button.
+
+The first single sign-on creates a **read-only** account named after the user's `preferred_username`. An
+administrator gives it the admin role in Settings, Users, like any other account. To block a user, disable the
+account there: a deleted account is created again, read-only, at that user's next single sign-on. Accounts created this way have no local password. A user name already taken by a local account is
+refused rather than linked, so single sign-on cannot take over an existing account.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `ASSTATS_OIDC_ISSUER` | | Issuer URL; single sign-on is on when this and the client ID are set |
+| `ASSTATS_OIDC_CLIENT_ID` | | |
+| `ASSTATS_OIDC_CLIENT_SECRET` | | Confidential client secret, sent with HTTP basic auth |
+| `ASSTATS_OIDC_REDIRECT_URL` | derived from the request | `https://<host>/api/auth/oidc/callback`; set it when the scheme or host seen by AS-Stats differs from the public one |
+| `ASSTATS_OIDC_SCOPES` | `openid profile email` | |
+| `ASSTATS_OIDC_USERNAME_CLAIM` | `preferred_username` | Claim used as the AS-Stats user name |
+| `ASSTATS_OIDC_GROUPS_CLAIM` | `groups` | |
+| `ASSTATS_OIDC_ALLOWED_GROUPS` | | Comma separated; when set, only members of one of these groups can log in |
+| `ASSTATS_OIDC_LABEL` | `Single sign-on` | Text of the login page button |
+
+On the provider, create a confidential client with the redirect URL above. With authentik, that is an OAuth2/OpenID
+provider and an application; the issuer is `https://authentik.example.com/application/o/<application slug>/`. The
+authorization code flow uses PKCE, and the ID token is checked for issuer, audience, expiry and nonce.
 
 ## Architecture
 

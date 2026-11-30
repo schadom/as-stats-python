@@ -60,6 +60,13 @@ export interface User {
   must_change_password: boolean;
   created_at: number;
   last_login: number | null;
+  /** Account created by single sign-on, without a local password. Missing on older servers. */
+  sso?: boolean;
+}
+
+export interface AuthConfig {
+  oidc: boolean;
+  oidc_label: string;
 }
 
 export type RateUnit = "b/s" | "bit/s";

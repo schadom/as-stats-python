@@ -27,6 +27,10 @@ def _env_bool(name: str, default: bool) -> bool:
     return value.strip().lower() in ("1", "true", "yes", "on")
 
 
+def _split(value: str | None) -> tuple[str, ...]:
+    return tuple(p.strip() for p in (value or "").split(",") if p.strip())
+
+
 def _env_int(name: str, default: int) -> int:
     value = _env(name)
     return int(value) if value is not None else default
@@ -50,6 +54,19 @@ class Config:
     flush_interval: int
     scheduler_enabled: bool
     trusted_proxies: tuple[str, ...]
+    oidc_issuer: str | None = None
+    oidc_client_id: str | None = None
+    oidc_client_secret: str | None = None
+    oidc_scopes: str = "openid profile email"
+    oidc_redirect_url: str | None = None
+    oidc_username_claim: str = "preferred_username"
+    oidc_groups_claim: str = "groups"
+    oidc_allowed_groups: tuple[str, ...] = ()
+    oidc_label: str = "Single sign-on"
+
+    @property
+    def oidc_enabled(self) -> bool:
+        return bool(self.oidc_issuer and self.oidc_client_id)
 
 
 @lru_cache(maxsize=1)
@@ -77,4 +94,13 @@ def get_config() -> Config:
         trusted_proxies=tuple(
             p.strip() for p in (_env("TRUSTED_PROXIES", "") or "").split(",") if p.strip()
         ),
+        oidc_issuer=(_env("OIDC_ISSUER") or "").rstrip("/") or None,
+        oidc_client_id=_env("OIDC_CLIENT_ID"),
+        oidc_client_secret=_env("OIDC_CLIENT_SECRET"),
+        oidc_scopes=_env("OIDC_SCOPES", "openid profile email"),
+        oidc_redirect_url=_env("OIDC_REDIRECT_URL"),
+        oidc_username_claim=_env("OIDC_USERNAME_CLAIM", "preferred_username"),
+        oidc_groups_claim=_env("OIDC_GROUPS_CLAIM", "groups"),
+        oidc_allowed_groups=_split(_env("OIDC_ALLOWED_GROUPS")),
+        oidc_label=_env("OIDC_LABEL", "Single sign-on"),
     )

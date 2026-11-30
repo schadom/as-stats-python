@@ -32,6 +32,7 @@ def user_out(u: User) -> dict:
         "must_change_password": u.must_change_password,
         "created_at": u.created_at,
         "last_login": u.last_login,
+        "sso": u.oidc_subject is not None,
     }
 
 
@@ -60,6 +61,13 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     if user is None or not user.is_active or not verify_password(body.password, user.password_hash):
         _failures[ip].append(time.monotonic())
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid username or password")
+    open_session(db, user, request, response)
+    return user_out(user)
+
+
+def open_session(db: Session, user: User, request: Request, response: Response) -> None:
+    """Create a login session for the user and set its cookie on the response."""
+    ip = client_ip(request)
     cfg = get_config()
     now = int(time.time())
     token, hashed = new_token()
@@ -84,7 +92,6 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
         samesite="lax",
         path="/",
     )
-    return user_out(user)
 
 
 @router.post("/auth/logout")
@@ -92,6 +99,13 @@ def logout(response: Response, sess: UserSession = Depends(current_session), db:
     db.execute(delete(UserSession).where(UserSession.id == sess.id))
     response.delete_cookie(COOKIE_NAME, path="/")
     return {"ok": True}
+
+
+@router.get("/auth/config")
+def auth_config():
+    """Public: what the login page offers."""
+    cfg = get_config()
+    return {"oidc": cfg.oidc_enabled, "oidc_label": cfg.oidc_label}
 
 
 @router.get("/auth/me")
@@ -112,6 +126,8 @@ def change_password(
     db: Session = Depends(get_db),
 ):
     user = db.get(User, user.id)
+    if user.oidc_subject is not None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "this account logs in through single sign-on")
     if not verify_password(body.current_password, user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "current password is wrong")
     if body.new_password == body.current_password:
@@ -186,6 +202,8 @@ def update_user(user_id: int, body: UserUpdate, admin: User = Depends(require_ad
         user.is_active = body.is_active
         if not body.is_active:
             db.execute(delete(UserSession).where(UserSession.user_id == user.id))
+    if body.password and user.oidc_subject is not None:
+        raise HTTPException(400, "this account logs in through single sign-on and has no password")
     if body.password:
         user.password_hash = hash_password(body.password)
         user.must_change_password = True if body.must_change_password is None else body.must_change_password
