@@ -132,6 +132,37 @@ networks:
 address from `X-Forwarded-For`, which the failed-login throttle relies on. `*` is fine when only the proxy can reach the
 web container, as here; otherwise list the proxy's address. The collector is not affected.
 
+### Login through the reverse proxy
+
+If the proxy already authenticates users (authentik, Authelia, oauth2-proxy, ...), AS-Stats can take the user from a
+request header instead of asking for a second login. Set `ASSTATS_AUTH_HEADER` to the header the proxy fills and
+`ASSTATS_AUTH_HEADER_SECRET` to a long random string, and have the proxy send that string in
+`X-AS-Stats-Proxy-Secret`. AS-Stats ignores the user header on requests without the right secret, so it stays safe even
+if the web port is reachable without the proxy. The proxy must overwrite both headers, never pass them on from the
+client.
+
+Users are created on their first visit, read-only by default. This means everyone the proxy lets through can see the
+statistics, so restrict access in the proxy (in authentik, for example, bind the application to the right groups), or set
+`ASSTATS_AUTH_AUTO_CREATE=false` to admit only users an administrator has created in AS-Stats. With
+`ASSTATS_AUTH_GROUPS_HEADER` and `ASSTATS_AUTH_ADMIN_GROUPS` the role is taken from the proxy on every request.
+Deactivating a user in the web UI still locks them out. The password login keeps working, e.g. for the initial admin.
+
+Example for Traefik with authentik:
+
+```yaml
+    environment:
+      ASSTATS_AUTH_HEADER: X-authentik-username
+      ASSTATS_AUTH_GROUPS_HEADER: X-authentik-groups
+      ASSTATS_AUTH_ADMIN_GROUPS: netadmins
+      ASSTATS_AUTH_HEADER_SECRET: ${ASSTATS_PROXY_SECRET}
+    labels:
+      - traefik.http.routers.asstats.middlewares=authentik@file,asstats-secret
+      - traefik.http.middlewares.asstats-secret.headers.customrequestheaders.X-AS-Stats-Proxy-Secret=${ASSTATS_PROXY_SECRET}
+```
+
+The authentik forward-auth middleware must list `X-authentik-username` and `X-authentik-groups` in
+`authResponseHeaders`, which makes Traefik replace whatever the client sent.
+
 ### Upgrading from a single container
 
 Installations from before the split run one `asstats` container. To move to two:
@@ -335,6 +366,11 @@ what is needed before the database is reachable:
 | `ASSTATS_COOKIE_SECURE` | `false` | Set `true` when served over HTTPS |
 | `ASSTATS_SESSION_HOURS` | `168` | Login session lifetime |
 | `ASSTATS_TRUSTED_PROXIES` | | Comma separated reverse proxy IPs whose `X-Forwarded-For` is trusted, or `*` |
+| `ASSTATS_AUTH_HEADER` | | Request header with the user name set by an authenticating proxy, see [Login through the reverse proxy](#login-through-the-reverse-proxy) |
+| `ASSTATS_AUTH_HEADER_SECRET` | | Shared secret the proxy sends in `X-AS-Stats-Proxy-Secret`; header login is off without it |
+| `ASSTATS_AUTH_GROUPS_HEADER` | | Request header with the user's groups (separated by `\|` or `,`); when set, the role follows the proxy |
+| `ASSTATS_AUTH_ADMIN_GROUPS` | | Comma separated groups that make a user an administrator |
+| `ASSTATS_AUTH_AUTO_CREATE` | `true` | Create unknown header users on their first visit; `false` admits only users an administrator created |
 | `ASSTATS_FLUSH_INTERVAL` | `60` | Seconds between collector writes |
 | `ASSTATS_LOG_LEVEL` | `INFO` | |
 | `ASSTATS_HEALTHCHECK` | detected | Which service the container health check tests: `web`, `collector` or `run` (both). Normally detected from the container's command |

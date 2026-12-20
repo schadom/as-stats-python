@@ -50,6 +50,11 @@ class Config:
     flush_interval: int
     scheduler_enabled: bool
     trusted_proxies: tuple[str, ...]
+    auth_header: str | None = None
+    auth_header_secret: str | None = None
+    auth_groups_header: str | None = None
+    auth_admin_groups: tuple[str, ...] = ()
+    auth_auto_create: bool = True
 
 
 @lru_cache(maxsize=1)
@@ -77,4 +82,11 @@ def get_config() -> Config:
         trusted_proxies=tuple(
             p.strip() for p in (_env("TRUSTED_PROXIES", "") or "").split(",") if p.strip()
         ),
+        auth_header=_env("AUTH_HEADER"),
+        auth_header_secret=_env("AUTH_HEADER_SECRET"),
+        auth_groups_header=_env("AUTH_GROUPS_HEADER"),
+        auth_admin_groups=tuple(
+            g.strip() for g in (_env("AUTH_ADMIN_GROUPS", "") or "").split(",") if g.strip()
+        ),
+        auth_auto_create=_env_bool("AUTH_AUTO_CREATE", True),
     )
